@@ -1,63 +1,91 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400"></a></p>
+# COT Buea Server
 
-<p align="center">
-<a href="https://travis-ci.org/laravel/framework"><img src="https://travis-ci.org/laravel/framework.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The backend API for the College of Technology (COT), University of Buea's student registration and course-management platform. It handles student authentication, course registration, CA/exam mark uploads, mobile-money fee payments, and the admin-facing data behind the department's digital workflow.
 
-## About Laravel
+This is one of three repos in the COT Buea suite, all under [ndenyambi](https://github.com/ndenyambi):
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **COT-Buea-Server** (this repo) — the Laravel API
+- [COT-Buea-Client](https://github.com/ndenyambi/COT-Buea-Client) — the student-facing frontend
+- [COT-Buea-Admin](https://github.com/ndenyambi/COT-Buea-Admin) — the staff/admin frontend
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## What it does
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Students register, enroll in courses, pay departmental fees via MTN/Orange Mobile Money, and lecturers upload CA and exam marks — all through this API. Key responsibilities:
 
-## Learning Laravel
+- Student registration and login (Laravel Sanctum token auth)
+- Course registration per department/faculty
+- CA and exam mark upload by lecturers
+- Fee payment via [MeSomb](https://mesomb.hachther.com) (MTN/Orange Mobile Money in XAF/XOF)
+- SMS and email notifications (course updates, password resets)
+- Admin dashboard data (department stats, faculty lists, student records)
+- Transcript/PDF generation
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Tech stack
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 1500 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- **Framework:** Laravel (PHP)
+- **Auth:** Laravel Sanctum (token-based API auth)
+- **Database:** MySQL (via Eloquent ORM)
+- **Payments:** MeSomb (mobile money gateway for Cameroon)
+- **SMS:** Nexmo/Vonage
+- **PDF generation:** for transcripts/reports
+- **Frontend consumers:** two separate React/JS clients (student + admin), not bundled here
 
-## Laravel Sponsors
+## Architecture
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+```mermaid
+graph TD
+    Student[Student Client] -->|HTTPS / Sanctum token| API[COT Buea Server - Laravel API]
+    Admin[Admin Client] -->|HTTPS / Sanctum token| API
+    API --> DB[(MySQL)]
+    API --> MeSomb[MeSomb Mobile Money API]
+    API --> SMS[Nexmo SMS]
+    API --> Mail[Mail - Gmail/SMTP]
+    API --> Storage[Local/Cloud File Storage - profile photos, uploads]
+```
 
-### Premium Partners
+Core data model: `User` (students/staff), `Admin`, `Department`, `Course`, `Transaction` (payments), `PersonalAccessToken` (Sanctum). Routes split between public (`/register`, `/login`, `/forgot-password`), and `auth:sanctum`-protected (course registration, profile, password management, payments).
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[CMS Max](https://www.cmsmax.com/)**
+## Local setup
 
-## Contributing
+```bash
+git clone https://github.com/ndenyambi/COT-Buea-Server.git
+cd COT-Buea-Server
+composer install
+cp .env.example .env
+php artisan key:generate
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Configure your `.env` (see Environment Variables below), then:
 
-## Code of Conduct
+```bash
+php artisan migrate --seed
+php artisan serve
+```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+The API will be available at `http://localhost:8000`. Point either client repo's API base URL at this address.
 
-## Security Vulnerabilities
+## Environment variables
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Set these in `.env` — never commit real values:
 
-## License
+| Variable | Purpose |
+|---|---|
+| `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | MySQL connection |
+| `APP_KEY` | Laravel encryption key (`php artisan key:generate`) |
+| `MeSomb_APP_KEY`, `MeSomb_API_KEY`, `MeSomb_PIN` | MeSomb mobile-money credentials — from your [MeSomb application dashboard](https://mesomb.hachther.com/en/applications) |
+| `NEXMO_KEY`, `NEXMO_SECRET` | SMS sending via Nexmo/Vonage |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD` | Email notifications |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Deployment
+
+This is a stateful PHP app with a MySQL dependency, so it isn't a candidate for a static/free-tier frontend host. A practical free-tier path:
+
+1. **Database:** provision a free MySQL instance (e.g. Railway's free Postgres/MySQL tier, or Aiven's free tier for MySQL).
+2. **App hosting:** deploy the Laravel app to [Railway](https://railway.app) or [Render](https://render.com) using a PHP buildpack or a Docker image (`php:8-fpm` + nginx, or Laravel Sail as a base).
+3. Set all environment variables above in the host's dashboard, run `php artisan migrate --seed` via a one-off deploy command.
+4. Point both client apps' API base URL env var at the deployed server's URL.
+5. Configure CORS (`config/cors.php`) to allow the deployed client origins.
+
+## Credit
+
+Developed by [Nfor Nde Nyambi](https://nde.ndetek.com).
